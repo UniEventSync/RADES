@@ -35,7 +35,9 @@
     "**/*.ts",
     "**/*.tsx",
     ".next-playwright/types/**/*.ts",
-    ".next-playwright/dev/types/**/*.ts"
+    ".next-playwright/dev/types/**/*.ts",
+    ".next-playwright-integration/types/**/*.ts",
+    ".next-playwright-integration/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

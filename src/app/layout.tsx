@@ -12,5 +12,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><body><ToastProvider><Script id="rades-theme-init" strategy="beforeInteractive">{`try { document.documentElement.dataset.theme = localStorage.getItem("rades-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }`}</Script><SiteHeader /><main className="min-h-[calc(100vh-72px)]">{children}</main><SiteFooter /></ToastProvider></body></html>;
+  return <html lang="en" suppressHydrationWarning><body><ToastProvider><Script id="rades-theme-init" strategy="beforeInteractive">{`try { document.documentElement.dataset.theme = localStorage.getItem("rades-theme") === "dark" ? "dark" : "light"; } catch { document.documentElement.dataset.theme = "light"; }`}</Script><div className="print:hidden"><SiteHeader /></div><main className="min-h-[calc(100vh-72px)]">{children}</main><div className="print:hidden"><SiteFooter /></div></ToastProvider></body></html>;
 }

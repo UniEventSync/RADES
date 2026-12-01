@@ -23,6 +23,8 @@ Open <http://localhost:3000>. `npm run build`, `npm run lint`, `npm run typechec
 
 Playwright tests cover public navigation, event search and filters, event details, responsive navigation, theme persistence, and signup validation. They start an isolated Next.js server with deterministic mock event data; no real Supabase, email, Stripe, or Google credentials are used.
 
+An opt-in integration suite exercises the event lifecycle against a dedicated nonproduction Supabase project. It creates temporary QA accounts, societies, events, registrations, tickets, and attendance rows, then removes those records. Mail goes to a local SMTP capture sink and is redirected to `EMAIL_TEST_RECIPIENT`; paid registration requires Stripe test-mode keys. To run it, confirm `.env.local` targets a disposable test project and set `RADES_E2E_REMOTE_TEST_CONFIRM=YES` in the shell before `npm run test:e2e:integration`. The suite refuses to run without the confirmation, test inbox, and Stripe test keys.
+
 Install the browser once, then run the suite:
 
 ```powershell

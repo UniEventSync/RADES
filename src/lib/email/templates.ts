@@ -2,8 +2,8 @@ const esc = (value: string) => value.replace(/[&<>"']/g, ch => ({ "&": "&amp;", 
 
 type EmailAction = { label: string; url: string };
 
-const shell = (content: string, siteUrl: string, action?: EmailAction) => {
-  const logoUrl = esc(new URL("/Icon.png", siteUrl).toString());
+const shell = (content: string, _siteUrl: string, action?: EmailAction) => {
+  const logoUrl = "cid:rades-logo";
   const actionMarkup = action
     ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0 4px"><tr><td bgcolor="#274B5C" style="background:#274B5C;border:1px solid #274B5C;padding:13px 20px"><a href="${esc(action.url)}" style="display:inline-block;color:#FFFDF6;font-family:Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;line-height:1.3;text-decoration:none">${esc(action.label)}</a></td></tr></table>`
     : "";

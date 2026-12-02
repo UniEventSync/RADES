@@ -33,3 +33,17 @@ test("mobile navigation opens and routes to event discovery", async ({ page }) =
   await expect(page).toHaveURL(/\/events$/);
   await expect(page.getByRole("heading", { name: "UPCOMING CAMPUS EVENTS" })).toBeVisible();
 });
+
+test("toast notifications can be dismissed", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  const message = "Toast dismissal test";
+  await page.evaluate((toastMessage) => {
+    window.dispatchEvent(new CustomEvent("rades:toast", { detail: { message: toastMessage, kind: "success" } }));
+  }, message);
+
+  const notification = page.getByRole("status").filter({ hasText: message });
+  await expect(notification).toBeVisible();
+  await notification.getByRole("button", { name: "Dismiss notification" }).click();
+  await expect(notification).toHaveCount(0);
+});

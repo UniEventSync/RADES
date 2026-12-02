@@ -12,7 +12,6 @@ export function EventTicketScanner({ eventId, eventTitle }: { eventId: string; e
   const [error, setError] = useState("");
   const [result, setResult] = useState<Validation | null>(null);
   const [cameraError, setCameraError] = useState("");
-  const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const scannedRef = useRef(false);
 
   const validate = useCallback(async (value: string) => {
@@ -30,29 +29,42 @@ export function EventTicketScanner({ eventId, eventTitle }: { eventId: string; e
     if (!cameraEnabled) return;
     let disposed = false;
     let scanner: { stop: () => Promise<void>; clear: () => void } | null = null;
+    let startPromise: Promise<void> | null = null;
+    let stopPromise: Promise<void> | null = null;
+    const stopScanner = () => {
+      if (!scanner || !startPromise) return Promise.resolve();
+      if (!stopPromise) {
+        const activeScanner = scanner;
+        stopPromise = startPromise
+          .then(() => activeScanner.stop(), () => undefined)
+          .finally(() => activeScanner.clear());
+      }
+      return stopPromise;
+    };
     void (async () => {
       try {
         const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
         if (disposed) return;
         const instance = new Html5Qrcode("rades-event-qr-reader", { formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE], verbose: false });
         scanner = instance;
-        scannerRef.current = instance;
-        await instance.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1 }, decoded => {
+        startPromise = Promise.resolve().then(() => instance.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1 }, decoded => {
           if (scannedRef.current) return;
           scannedRef.current = true;
-          void instance.stop().catch(() => undefined);
-          setCameraEnabled(false);
+          void stopScanner().then(() => setCameraEnabled(false)).catch(stopError => {
+            console.error("Failed to stop the event QR scanner.", stopError);
+            setCameraError("The camera scanner could not be stopped. Stop the camera manually if it remains active.");
+            setCameraEnabled(false);
+          });
           void validate(decoded);
-        }, () => undefined);
+        }, () => undefined)).then(() => undefined);
+        await startPromise;
       } catch {
         if (!disposed) { setCameraError("Camera access is unavailable. Allow camera permission or use the manual ticket field below."); setCameraEnabled(false); }
       }
     })();
     return () => {
       disposed = true;
-      const activeScanner = scanner ?? scannerRef.current;
-      if (activeScanner) void activeScanner.stop().catch(() => undefined).finally(() => activeScanner.clear());
-      scannerRef.current = null;
+      if (scanner) void stopScanner().catch(stopError => console.error("Failed to stop the event QR scanner.", stopError));
     };
   }, [cameraEnabled, validate]);
 

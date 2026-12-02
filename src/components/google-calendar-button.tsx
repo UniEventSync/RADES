@@ -27,7 +27,7 @@ function subscribeToCalendarStorage(storageKey: string, callback: () => void) {
   };
 }
 
-export function GoogleCalendarButton({ event, userId }: { event: { id: string; title: string; description?: string; startsAt: string; endsAt: string; venue: string; url: string }; userId: string }) {
+export function GoogleCalendarButton({ event, userId }: { event: { id: string; title: string; description?: string; startsAt: string; endsAt: string; venue: string; url: string }; userId?: string }) {
   const [scriptReady, setScriptReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -35,7 +35,7 @@ export function GoogleCalendarButton({ event, userId }: { event: { id: string; t
   const [calendarLink, setCalendarLink] = useState("");
   const tokenClient = useRef<TokenClient | null>(null);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const storageKey = `rades-calendar:${userId}:${event.id}`;
+  const storageKey = `rades-calendar:${userId ?? "guest"}:${event.id}`;
   const subscribe = useCallback((callback: () => void) => subscribeToCalendarStorage(storageKey, callback), [storageKey]);
   const getSnapshot = useCallback(() => window.localStorage.getItem(storageKey) === "1", [storageKey]);
   const getServerSnapshot = useCallback(() => false, []);

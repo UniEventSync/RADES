@@ -11,7 +11,7 @@ import { ImageUpload } from "@/components/image-upload";
 import { OfficeSocietyManager, type SocietyAssignmentChange } from "@/components/office-society-manager";
 import { OfficeCreateAssignments } from "@/components/office-create-assignments";
 import type { EventItem } from "@/lib/events/demo";
-import { Building2, CalendarDays, Check, CircleUserRound, ClipboardCheck, UsersRound } from "lucide-react";
+import { Building2, CalendarDays, Check, CircleUserRound, ClipboardCheck, LoaderCircle, UsersRound } from "lucide-react";
 
 type SocietyMember = { id?: string; user_id: string; role: string; status: string; profiles?: { email?: string; first_name?: string; last_name?: string; avatar_url?: string | null } | null };
 type SocietyPatron = { id?: string; user_id: string; profiles?: { email?: string; first_name?: string; last_name?: string; avatar_url?: string | null } | null };
@@ -27,6 +27,7 @@ const pktDateKey = (value: string) => {
 export function HomeDashboard({ user, initialSocieties, initialEvents, now, patronSocietyIds, officeCheckIns, officeCapacity }: { user: UserInfo; initialSocieties: Society[]; initialEvents: ReviewEvent[]; now: number; patronSocietyIds: string[]; officeCheckIns: number | null; officeCapacity: string | null }) {
   const [societies, setSocieties] = useState(initialSocieties); const [events, setEvents] = useState(initialEvents); const [published, setPublished] = useState<EventItem[]>([]);
   const [loading, setLoading] = useState(false); const [checkingAssignment, setCheckingAssignment] = useState(false); const [error, setError] = useState(""); const [success, setSuccess] = useState("");
+  const [reviewing, setReviewing] = useState<{ eventId: string; decision: "approved" | "rejected" } | null>(null);
   const [societyName, setSocietyName] = useState(""); const [societySlug, setSocietySlug] = useState(""); const [societyDesc, setSocietyDesc] = useState("");
   const [newSocietyLogo,setNewSocietyLogo]=useState("");
   const [societyFacebook,setSocietyFacebook]=useState(""); const [societyLinkedin,setSocietyLinkedin]=useState(""); const [societyInstagram,setSocietyInstagram]=useState("");
@@ -65,7 +66,20 @@ export function HomeDashboard({ user, initialSocieties, initialEvents, now, patr
   const patronSocieties = useMemo(() => societies.filter(s => s.society_patrons?.some(p => p.user_id === user.id)), [societies,user.id]);
   const patronIds = new Set([...patronSocietyIds, ...patronSocieties.map(society => society.id)]);
   const reviewEvents = events.filter(e => (office && e.status === "pending_ossie") || (patronIds.has(e.society_id) && e.status === "pending_patron"));
-  const doReview = async (eventId: string, decision: "approved"|"rejected") => { setError(""); setLoading(true); const response=await fetch(`/api/events/${eventId}/review`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision})}); const body=await response.json(); setLoading(false); if(!response.ok){setError(body.error);return;} setSuccess(decision === "approved" ? "Event approved and moved to the next review stage." : "Event rejected."); await reload(); router.refresh(); };
+  const doReview = async (eventId: string, decision: "approved"|"rejected") => {
+    setError(""); setSuccess(""); setLoading(true); setReviewing({ eventId, decision });
+    try {
+      const response = await fetch(`/api/events/${eventId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision }) });
+      const body = await response.json() as { error?: string };
+      if (!response.ok) { setError(body.error ?? "The event review could not be saved."); return; }
+      setSuccess(decision === "approved" ? "Event approved and moved to the next review stage." : "Event rejected.");
+      await reload(); router.refresh();
+    } catch {
+      setError("Could not reach RADES. Please try again.");
+    } finally {
+      setLoading(false); setReviewing(null);
+    }
+  };
   const createSociety = async (e: React.FormEvent) => {
     e.preventDefault(); setError(""); setSuccess(""); setLoading(true);
     try {
@@ -221,7 +235,34 @@ export function HomeDashboard({ user, initialSocieties, initialEvents, now, patr
     </section><div className="mt-5 flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between"><p className="text-xs text-slate-500">The society profile and optional assignments will be saved together.</p><div className="flex justify-end gap-3"><button type="button" onClick={()=>{setSocietyName("");setSocietySlug("");setSocietyDesc("");setSocietyContact("");setNewSocietyLogo("");setSocietyFacebook("");setSocietyLinkedin("");setSocietyInstagram("");setAssignmentChanges([]);setError("");setSuccess("");}} disabled={loading||checkingAssignment} className="h-11 rounded-xl border border-slate-300 bg-white px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button><button type="submit" form="create-society-form" disabled={loading||checkingAssignment} className="h-11 min-w-40 rounded-xl bg-blue-600 px-5 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">{loading?"Creating society…":"Create society"}</button></div></div><section className="mt-8"><div className="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-blue-700">Society directory</p><h2 className="mt-1 text-xl font-bold">Manage societies</h2></div><span className="text-sm text-slate-500">{societies.length} societies</span></div>{societies.length>0?<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{societies.map(s=><article key={s.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate font-semibold">{s.name}</h3><p className="mt-1 truncate text-xs text-slate-500">{s.slug?`/societies/${s.slug}`:"Society profile"}</p></div><button type="button" onClick={()=>beginSocietyEdit(s)} className="shrink-0 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700">Manage</button></div><div className="mt-4 flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-blue-50 px-2.5 py-1 text-blue-800">{s.society_members?.filter(member=>member.status==="active").length??0} / 3 admins</span><span className={`rounded-full px-2.5 py-1 ${s.society_patrons?.length?"bg-emerald-50 text-emerald-800":"bg-amber-50 text-amber-800"}`}>{s.society_patrons?.length?"Patron assigned":"No patron yet"}</span><span className={`rounded-full px-2.5 py-1 ${s.is_active===false?"bg-slate-100 text-slate-600":"bg-emerald-50 text-emerald-800"}`}>{s.is_active===false?"Inactive":"Public"}</span></div></article>)}</div>:<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">Create the first society profile using the form above.</div>}</section></>}
     {!office&&(userTab==="societies"||userTab==="overview")&&patronSocieties.length>0&&<section className="mt-8"><div className="mb-4 flex items-center gap-2"><ClipboardCheck className="text-amber-700"/><h2 className="text-xl font-bold">Your societies</h2></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{patronSocieties.map(s=><Link href={`/societies/${s.slug}`} key={s.id} className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-blue-300 hover:shadow-sm"><div className="flex items-center gap-4">{s.logo_url?<Image src={s.logo_url} alt={`${s.name} logo`} width={64} height={64} unoptimized className="h-16 w-16 rounded-xl object-cover"/>:<span aria-hidden className="flex h-16 w-16 items-center justify-center rounded-xl bg-blue-50 text-xl font-bold text-blue-800">{s.name.slice(0,2).toUpperCase()}</span>}<h3 className="text-lg font-bold">{s.name}</h3></div><p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-600">{s.description||"Learn more about this IBA society."}</p><span className="mt-4 inline-block text-sm font-semibold text-blue-700">View society</span></Link>)}</div></section>}
     {!office&&userTab==="societies"&&panelistSocieties.length>0&&<section className="mt-8 rounded-2xl border border-blue-100 bg-blue-50/60 p-5"><div className="flex items-center gap-2"><UsersRound className="text-blue-700"/><h2 className="font-bold">Society admin access</h2></div><p className="mt-1 text-sm text-slate-600">Open a society workspace to manage its events and submit new events for review.</p><div className="mt-4 flex flex-wrap gap-2">{panelistSocieties.map(s=><Link key={s.id} href={`/admin?society=${s.id}`} className="inline-flex h-10 items-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">Manage {s.name}</Link>)}</div></section>}
-    {reviewEvents.length>0&&(office?officeTab==="approvals":userTab==="reviews")&&<section id="approval-queue" className="mt-9"><div className="mb-4 flex items-center gap-2"><ClipboardCheck className="text-blue-700"/><h2 className="text-xl font-bold">Events awaiting your review</h2><span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">{reviewEvents.length}</span></div><div className="grid gap-4 lg:grid-cols-2">{reviewEvents.map(e=><article key={e.id} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase text-blue-700">{e.societies?.name ?? e.society}  |  {reviewLabel}</p><h3 className="mt-2 text-lg font-bold">{e.title}</h3><p className="mt-2 text-sm text-slate-500">{new Date(e.starts_at).toLocaleString("en-PK",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Karachi"})} PKT  |  {e.venue}</p></div><span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{e.status.replace("_"," ")}</span></div><p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{e.description}</p><div className="mt-4 flex gap-2"><button disabled={loading} onClick={()=>doReview(e.id,"approved")} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Check size={16}/>{office?"Publish event":"Approve for OSSIE"}</button><button disabled={loading} onClick={()=>doReview(e.id,"rejected")} className="h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700">Reject</button></div></article>)}</div></section>}
+    {reviewEvents.length > 0 && (office ? officeTab === "approvals" : userTab === "reviews") && (
+      <section id="approval-queue" className="mt-9">
+        <div className="mb-4 flex items-center gap-2"><ClipboardCheck className="text-blue-700"/><h2 className="text-xl font-bold">Events awaiting your review</h2><span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800">{reviewEvents.length}</span></div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {reviewEvents.map(event => {
+            const approving = reviewing?.eventId === event.id && reviewing.decision === "approved";
+            const rejecting = reviewing?.eventId === event.id && reviewing.decision === "rejected";
+            return <article key={event.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase text-blue-700">{event.societies?.name ?? event.society}  |  {reviewLabel}</p><h3 className="mt-2 text-lg font-bold">{event.title}</h3><p className="mt-2 text-sm text-slate-500">{new Date(event.starts_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" })} PKT  |  {event.venue}</p></div>
+                <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{event.status.replace("_", " ")}</span>
+              </div>
+              <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-600">{event.description}</p>
+              <div className="mt-4 flex gap-2">
+                <button disabled={loading} aria-busy={approving} onClick={() => void doReview(event.id, "approved")} className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:cursor-wait disabled:opacity-60">
+                  {approving ? <LoaderCircle size={16} className="animate-spin"/> : <Check size={16}/>}
+                  {approving ? "Approving…" : office ? "Publish event" : "Approve for OSSIE"}
+                </button>
+                <button disabled={loading} aria-busy={rejecting} onClick={() => void doReview(event.id, "rejected")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 disabled:cursor-wait disabled:opacity-60">
+                  {rejecting && <LoaderCircle size={16} className="animate-spin"/>}
+                  {rejecting ? "Rejecting…" : "Reject"}
+                </button>
+              </div>
+            </article>;
+          })}
+        </div>
+      </section>
+    )}
     {!office&&faculty&&userTab==="reviews"&&reviewEvents.length===0&&<div role="status" className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><ClipboardCheck className="mx-auto text-slate-400"/><h2 className="mt-3 font-semibold">No events are waiting for your review</h2><p className="mt-1 text-sm text-slate-500">The patron review queue is clear for now.</p></div>}
     {office&&officeTab==="approvals"&&reviewEvents.length===0&&<div role="status" className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><ClipboardCheck className="mx-auto text-slate-400"/><h2 className="mt-3 font-semibold">No events are waiting for approval</h2><p className="mt-1 text-sm text-slate-500">The approval queue is clear for now.</p></div>}
     {!office&&!faculty&&(userTab==="events"||userTab==="overview")&&<section className="mt-9"><div className="mb-4 flex items-center gap-2"><CalendarDays className="text-blue-700"/><h2 className="text-xl font-bold">Events for everyone</h2></div>{published.length?<div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{published.slice(0,6).map(e=><EventCard key={e.id} event={e}/>)}</div>:<div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">Approved events will appear here as they are published.</div>}</section>}

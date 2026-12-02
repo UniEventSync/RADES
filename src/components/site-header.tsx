@@ -51,7 +51,7 @@ export function SiteHeader() {
     document.addEventListener("pointerdown", closeOnOutsideClick);
     return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
   }, []);
-  const signOut = async () => { await createClient().auth.signOut(); setEmail(null); setDisplayName(""); setRole(null); setAvatarUrl(""); setHasSocietyAdminAccess(false); setHasSocietyPatronAccess(false); setOpen(false); router.push("/"); router.refresh(); };
+  const signOut = async () => { await createClient().auth.signOut(); setEmail(null); setDisplayName(""); setRole(null); setAvatarUrl(""); setHasSocietyAdminAccess(false); setHasSocietyPatronAccess(false); setOpen(false); router.push("/sign-in"); router.refresh(); };
   const authPage = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/verify-email"].includes(pathname);
   const adminPage = pathname === "/admin" || pathname.startsWith("/admin/");
   const eventDetailsPage = pathname.startsWith("/events/");

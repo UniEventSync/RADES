@@ -30,10 +30,9 @@ test("event search, category, subcategory, price, sorting, and reset work togeth
 });
 
 test("event details show a sign-in path for signed-out visitors", async ({ page }) => {
-  await page.goto("/events");
-  await page.getByRole("link", { name: "View Details" }).first().click();
-
+  await page.goto("/events/00000000-0000-4000-8000-000000000001");
   await expect(page.getByRole("heading", { name: "Robotics Lab Night" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Google Calendar/ })).toBeVisible();
   await page.getByRole("link", { name: "Sign in to register" }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await expect(page.getByRole("heading", { name: "Welcome Back" })).toBeVisible();

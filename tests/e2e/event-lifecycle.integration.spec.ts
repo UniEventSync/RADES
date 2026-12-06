@@ -130,6 +130,14 @@ async function ticketQrSource(context: BrowserContext, ticketId: string) {
   return { page, source: source! };
 }
 
+async function expectBrandedAccessDenied(context: BrowserContext, path: string) {
+  const page = await context.newPage();
+  await page.goto(path);
+  await expect(page).toHaveURL(/\/forbidden$/);
+  await expect(page.getByRole("heading", { name: "You don’t have access" })).toBeVisible();
+  await page.close();
+}
+
 async function scanTicketThroughPanel(panelContext: BrowserContext, eventId: string, qrDataUrl: string, attendee: string) {
   const page = await panelContext.newPage();
   await page.goto(`/admin/events/${eventId}/check-in`);
@@ -250,6 +258,19 @@ test.describe("complete event registration, ticket, check-in, and feedback lifec
     ];
     for (let index = 0; index < events.length; index += 1) await approveEvent(events[index], patronContexts[index], officeContext);
     const [soloEvent, teamEvent, paidEvent, cancelEvent] = events;
+
+    for (const path of ["/admin", "/admin/analytics", "/admin/events", "/admin/events/new", "/admin/members"]) {
+      await expectBrandedAccessDenied(soloContext, path);
+    }
+    for (const suffix of ["analytics", "edit", "cancel", "check-in"]) {
+      await expectBrandedAccessDenied(soloContext, `/admin/events/${soloEvent.id}/${suffix}`);
+      await expectBrandedAccessDenied(panelContexts[0], `/admin/events/${teamEvent.id}/${suffix}`);
+    }
+    const facultyRegistrationPage = await patronContexts[0].newPage();
+    await facultyRegistrationPage.goto(`/events/${soloEvent.id}/register-solo`);
+    await expect(facultyRegistrationPage.getByRole("heading", { name: "Student registration required" })).toBeVisible();
+    await facultyRegistrationPage.close();
+
     const attendanceBefore = await admin.from("event_attendance").select("ticket_id", { count: "exact", head: true });
     const checkInBaseline = attendanceBefore.count ?? 0;
 
@@ -404,6 +425,12 @@ test.describe("complete event registration, ticket, check-in, and feedback lifec
       ...(await loadTicketRows(paidRegistration.id)).map(row => row.ticket?.id),
     ];
     expect(new Set(allTicketIds).size).toBe(allTicketIds.length);
+    const soloTicket = (await loadTicketRows(soloRegistration.id))[0].ticket!;
+    const unauthorizedTicketPage = await noShowContext.newPage();
+    const unauthorizedTicketResponse = await unauthorizedTicketPage.goto(`/tickets/${soloTicket.id}`);
+    expect(unauthorizedTicketResponse?.status()).toBe(404);
+    await expect(unauthorizedTicketPage.getByRole("heading", { name: "We couldn’t find that page" })).toBeVisible();
+    await unauthorizedTicketPage.close();
     const counts = await admin.from("event_attendance").select("ticket_id", { count: "exact", head: true }).in("event_id", [soloEvent.id, teamEvent.id, paidEvent.id]);
     expect(counts.count).toBe(3);
     for (const event of [soloEvent, teamEvent]) {

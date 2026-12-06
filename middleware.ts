@@ -9,10 +9,10 @@ export async function middleware(request: NextRequest) {
     cookies: { getAll: () => request.cookies.getAll(), setAll: (cookies: Parameters<SetAllCookies>[0]) => { cookies.forEach(({ name,value }) => request.cookies.set(name,value)); response=NextResponse.next({request}); cookies.forEach(({name,value,options})=>response.cookies.set(name,value,options)); } },
   });
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) { const url=request.nextUrl.clone();url.pathname="/sign-in";url.searchParams.set("next",request.nextUrl.pathname);return NextResponse.redirect(url); }
+  if (!user) { const url=request.nextUrl.clone();url.pathname="/sign-in";url.searchParams.set("next",`${request.nextUrl.pathname}${request.nextUrl.search}`);return NextResponse.redirect(url); }
   if (request.nextUrl.pathname.startsWith("/office")) {
     const { data: profile }=await supabase.from("profiles").select("global_role").eq("id",user.id).maybeSingle();
-    if(!profile||!["office","super_admin"].includes(profile.global_role)) return new NextResponse("OSSIE access required.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+    if(!profile||!["office","super_admin"].includes(profile.global_role)) return NextResponse.redirect(new URL("/forbidden", request.url));
   }
   return response;
 }

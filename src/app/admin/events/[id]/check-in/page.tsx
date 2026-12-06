@@ -14,7 +14,7 @@ export default async function EventCheckInPage({ params }: { params: Promise<{ i
     supabase.from("society_members").select("id").eq("society_id", event.society_id).eq("user_id", user.id).eq("status", "active").maybeSingle(),
     supabase.from("profiles").select("global_role").eq("id", user.id).in("global_role", ["office", "super_admin"]).maybeSingle(),
   ]);
-  if (!member && !officeRole) redirect("/events");
+  if (!member && !officeRole) redirect("/forbidden");
   // eslint-disable-next-line react-hooks/purity -- Request-time scanner availability.
   if (Date.now() > Date.parse(event.ends_at)) redirect(`/admin/events/${id}/analytics`);
   return <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8"><Link href={`/admin/events/${id}/analytics`} className="text-sm font-semibold text-blue-700 hover:underline">← Back to event analytics</Link><header className="mt-5"><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Society event check-in</p><h1 className="mt-2 text-3xl font-bold">Ticket Scanner</h1><p className="mt-2 text-slate-600">Validate a participant’s QR pass for <span className="font-semibold text-slate-900">{event.title}</span>.</p></header><EventTicketScanner eventId={id} eventTitle={event.title}/></main>;

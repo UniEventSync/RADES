@@ -16,7 +16,7 @@ export default async function CancelEventPage({ params }: { params: Promise<{ id
   if (event.status === "cancelled") redirect(`/admin/events/${id}/analytics`);
   const { data: membership } = await supabase.from("society_members").select("id").eq("society_id", event.society_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
   const office = profile?.global_role === "office" || profile?.global_role === "super_admin";
-  if (!office && !membership) redirect("/events");
+  if (!office && !membership) redirect("/forbidden");
   // eslint-disable-next-line react-hooks/purity -- Server-rendered request-time policy check.
   const now = Date.now();
   if (!office && Date.parse(event.starts_at) <= now) redirect(`/admin/events/${id}/analytics`);

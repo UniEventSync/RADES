@@ -17,7 +17,7 @@ export default async function SocietyPanelPage({ searchParams }: { searchParams:
   if (!user) redirect("/sign-in?next=/admin/members");
   const { data: rows } = await supabase.from("society_members").select("society_id,societies(id,name)").eq("user_id", user.id).eq("status", "active");
   const societies = (rows ?? []).flatMap(row => row.societies ?? []);
-  if (!societies.length) redirect("/events");
+  if (!societies.length) redirect("/forbidden");
   const society = societies.find(item => item.id === requestedSociety) ?? societies[0];
 
   // The server-only client loads names and email addresses after the session user

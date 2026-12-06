@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/browser";
 import { deriveStudentIdentity, emailSchema, getAccountType, loginEmailSchema } from "@/lib/auth/email-rules";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { useToast } from "@/components/toast-provider";
+import { safeReturnPath } from "@/lib/auth/safe-return-path";
 
 type Mode = "signup" | "signin" | "forgot" | "reset" | "change" | "verify";
 const field = "mt-1.5 h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-100";
@@ -42,7 +43,7 @@ export function AuthForm({ mode, initialEmail = "", nextPath }: { mode: Mode; in
       if (mode === "signin") {
         const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
         if (authError) return setResult(authError.message.toLowerCase().includes("email not confirmed") ? "Please verify your email before signing in." : "Incorrect email or password.");
-        const returnTo = nextPath && nextPath.startsWith("/") && !nextPath.startsWith("//") && !["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/verify-email"].some(path => nextPath.startsWith(path)) ? nextPath : "/";
+        const returnTo = safeReturnPath(nextPath);
         router.replace(returnTo); router.refresh(); return;
       }
       if (mode === "forgot") {

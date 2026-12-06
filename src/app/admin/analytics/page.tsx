@@ -11,7 +11,7 @@ export default async function SocietyAnalyticsPage({ searchParams }: { searchPar
   if (!user) redirect("/sign-in?next=/admin/analytics");
   const { data: rows } = await supabase.from("society_members").select("society_id,societies(id,name)").eq("user_id", user.id).eq("status", "active");
   const societies = (rows ?? []).flatMap(row => row.societies ?? []);
-  if (!societies.length) redirect("/events");
+  if (!societies.length) redirect("/forbidden");
   const society = societies.find(item => item.id === requestedSociety) ?? societies[0];
   const { data } = await supabase.from("events").select("id,title,starts_at,ends_at,status,category").eq("society_id", society.id).order("starts_at", { ascending: false });
   const events = (data ?? []) as EventRow[];

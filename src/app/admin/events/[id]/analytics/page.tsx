@@ -18,7 +18,7 @@ export default async function EventAnalyticsPage({ params }: { params: Promise<{
   if (!event) notFound();
   const { data: membership } = await supabase.from("society_members").select("id").eq("society_id", event.society_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
   const office = profile?.global_role === "office" || profile?.global_role === "super_admin";
-  if (!office && !membership) redirect("/events");
+  if (!office && !membership) redirect("/forbidden");
 
   const admin = createAdminClient();
   const reportQueries = await Promise.all([
